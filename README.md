@@ -11,14 +11,14 @@ A 3D scrollytelling infographic of the rail-and-mall cluster on both banks of th
 
 ## Set up
 
-You need Node 22+ and git. This repo and the map, [map-assets](https://github.com/spacingouty09/map-assets), are both public, so anyone can clone them. Pushing needs write access to each repo; without it, open pull requests from a fork.
+You need Node 24+ (`.nvmrc` pins 24) and git. This repo and the map, [map-assets](https://github.com/spacingouty09/map-assets), are both public, so anyone can clone them. Pushing needs write access to each repo; without it, open pull requests from a fork.
 
 ### Quick start with an AI agent
 
 Copy this into your AI coding agent (Cursor, Grok, Claude Code, Codex…). It clones the site with the map inside it, sets everything up, starts the site and explains how to contribute:
 
 ```text
-Set me up to contribute to the KL Eco City – Mid Valley infographic (public GitHub repo noowxela/klec-midvalley-infographic, with the public spacingouty09/map-assets as a submodule). 1) Check that I have git and Node 22+; if not, stop and tell me exactly what to install. 2) Ask me which folder to use, then run `git clone --recurse-submodules https://github.com/noowxela/klec-midvalley-infographic.git` there. 3) Open the klec-midvalley-infographic folder and follow the "First-time setup" section of its AGENTS.md. If you can't run commands yourself, give them to me one at a time and wait for the output. If I don't have write access to a repo, my pull requests go through a fork; help me set that up when I'm ready. Don't commit, push or open pull requests without asking me.
+Set me up to contribute to the KL Eco City – Mid Valley infographic (public GitHub repo noowxela/klec-midvalley-infographic, with the public spacingouty09/map-assets as a submodule). 1) Check that I have git and Node 24+; if not, stop and tell me exactly what to install. 2) Ask me which folder to use, then run `git clone --recurse-submodules https://github.com/noowxela/klec-midvalley-infographic.git` there. 3) Open the klec-midvalley-infographic folder and follow the "First-time setup" section of its AGENTS.md. If you can't run commands yourself, give them to me one at a time and wait for the output. If I don't have write access to a repo, my pull requests go through a fork; help me set that up when I'm ready. Don't commit, push or open pull requests without asking me.
 ```
 
 ### By hand
@@ -108,7 +108,7 @@ gh pr create --repo spacingouty09/map-assets   # or open the link that git push 
 cd ..
 ```
 
-Once the PR is merged and released as a tag, move the pointer as in **Updating the map**. Until then, don't commit the website pointing at your branch: other people can't build a website that points at a commit they can't fetch (`npm run doctor` warns about it).
+Once the PR is merged and released as a tag, move the pointer as in **Updating the map**. Until then, don't commit the website pointing at your branch: other people can't build a website that points at a commit they can't fetch (`npm run doctor` reports it: a warning locally, an error in CI).
 
 ### Common mistakes
 
@@ -175,27 +175,16 @@ npm run doctor       # setup check
 
 ## Checks
 
-Start a production preview first, then run any check. Screenshots go to git-ignored `shots*/` folders.
-
 ```bash
-npm run build && npx vite preview --port 4173 --strictPort &
-npm run shots                       # screenshots.mjs: every chapter × language, console errors, text fit, keyboard
-node scripts/rail-check.mjs         # line colours, pills, public stop numbers, label overlap
-node scripts/bar-check.mjs          # bottom bar: labels, current bar, arrows, autoplay, mobile
-node scripts/compass-check.mjs      # compass + Reset view visibility and overlap
-node scripts/credit-check.mjs       # OSM credit placement; OSM line on 00 only
-node scripts/orbit-check.mjs        # 00 turntable
-node scripts/mobile-check.mjs       # mobile layout at 360×640, 390×844, 430×932, 844×390, 768×1024 (+ 667×375)
-node scripts/trains-check.mjs       # LRT + KTM trains: track, stops, 5/6 cars, spacing, toggle, reduced motion
-node scripts/v7-check.mjs           # loader minimum + mosque/car-park shots
-node scripts/firstload.mjs <outDir> [query] [rm|nowebgl]   # cold throttled first-load frames
+npm run check:all      # build, serve dist/ on http://127.0.0.1:4193/ and run every browser check; exit 1 if any fails
+npm run docs:check     # doc links resolve, Node version matches engines, chapter table once, paths in UI text exist
 ```
 
-Each check takes an optional base URL argument (default `http://127.0.0.1:4173/`); firstload reads it from `BASE`.
+`check:all` runs `screenshots.mjs`, `rail-check.mjs`, `bar-check.mjs`, `credit-check.mjs`, `compass-check.mjs`, `orbit-check.mjs`, `mobile-check.mjs`, `trains-check.mjs`, `v7-check.mjs` and `firstload.mjs` (each script's header comment says what it checks). Screenshots go to git-ignored `shots*/` folders. Every check exits non-zero when an assertion fails or the page logs a console error or warning. To run one check by hand: `npm run build && npx vite preview --port 4173 --strictPort &`, then `node scripts/<name>.mjs [baseUrl]` (default `http://127.0.0.1:4173/`; firstload reads `BASE`). `CHECK_PORT` changes the `check:all` port; `-- --no-build` reuses `dist/`.
 
 ## CI and deployment
 
-- **CI** (`.github/workflows/ci.yml`) builds every push and pull request, including the map-assets submodule. map-assets is public, so CI fetches it with no extra secret.
+- **CI** (`.github/workflows/ci.yml`) runs `npm run doctor` (map-assets pointer rules are errors in CI), `npm run docs:check` and the build on every push and pull request, including the map-assets submodule. The browser checks need the local Google Chrome and a GPU, so run `npm run check:all` on your machine before opening a pull request. map-assets is public, so CI fetches it with no extra secret.
 - **Deploy** (`.github/workflows/deploy.yml`) publishes `dist/` to GitHub Pages at [noowxela.github.io/klec-midvalley-infographic](https://noowxela.github.io/klec-midvalley-infographic/) on every push to `main`, including the map-assets submodule; it can also be started by hand from the Actions tab. The relative Vite base (`./`) makes all assets resolve under that subpath.
 
 ## Chapter numbers: old to new

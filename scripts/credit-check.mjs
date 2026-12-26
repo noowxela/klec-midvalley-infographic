@@ -80,3 +80,5 @@ for (const [name, q, o = {}] of shots) {
 console.log(bad.length ? `BAD layouts: ${bad.length}` : 'all layouts OK');
 console.log(errors.length ? errors.join('\n') : 'No console errors or warnings (credit check).');
 await browser.close();
+// a failed assertion or a console error/warning fails the run, so check:all and CI can see it
+if (bad.length || errors.length) process.exitCode = 1;

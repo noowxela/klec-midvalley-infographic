@@ -43,7 +43,7 @@ await timeline('loader-zh-dark', 'chapter=0&lang=zh', { dark: true }, [{ t: 1500
 await timeline('loader-en-reduced-motion', 'chapter=0&lang=en', { rm: true }, [{ t: 750, name: 'loader-mid-0.75s-en-reduced-motion' }]);
 await timeline('loader-skip', 'skipLoader=1&chapter=0&lang=en');
 await timeline('loader-en-cpu20x', 'chapter=0&lang=en', { cpu: 20 }); // scene genuinely slow: reveal must wait for ready (> 3 s)
-if (process.env.LOADER_ONLY) { await browser.close(); console.log(errors.length ? errors.join('\n') : 'No console errors or warnings (v7 loader).'); process.exit(0); }
+if (process.env.LOADER_ONLY) { await browser.close(); console.log(errors.length ? errors.join('\n') : 'No console errors or warnings (v7 loader).'); process.exit(errors.length ? 1 : 0); }
 
 // ---------- 2. mosque on the car park ----------
 async function shot(name, q, setup, opts = {}) {
@@ -70,3 +70,4 @@ const sh = await shot('07-shadows-mosque-on-car-park', 'chapter=7&lang=en', `(()
 await sh.close();
 console.log(errors.length ? errors.join('\n') : 'No console errors or warnings (v7).');
 await browser.close();
+if (errors.length) process.exitCode = 1;

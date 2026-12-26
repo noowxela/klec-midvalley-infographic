@@ -78,3 +78,5 @@ for (const [name, q, o = {}] of shots) {
 console.log(bad.length ? `BAD: ${bad.join(', ')}` : 'bar OK (labels fit EN/zh/ms at 1920x1080 and 1440x900; arrows, prev/next, click, autoplay bar)');
 console.log(errors.length ? errors.join('\n') : 'No console errors or warnings (bar check).');
 await browser.close();
+// a failed assertion or a console error/warning fails the run, so check:all and CI can see it
+if (bad.length || errors.length) process.exitCode = 1;

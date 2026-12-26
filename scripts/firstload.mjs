@@ -49,3 +49,5 @@ for (const [b, f] of list) writeFileSync(`${outDir}/f-${String(b * 250).padStart
 writeFileSync(`${outDir}/marks.json`, JSON.stringify({ marks, frames: list.length, errors }, null, 1));
 console.log(outDir, JSON.stringify(marks), 'frames', list.length, errors.length ? errors : 'no errors');
 await browser.close();
+// a console error, a failed navigation or a load that never became ready fails the run
+if (errors.length || marks.ready == null) process.exitCode = 1;

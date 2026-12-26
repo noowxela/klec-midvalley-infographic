@@ -4,68 +4,11 @@ Detailed implementation notes moved here from the README (version by version). C
 
 These notes predate the 2026-10-12 split into this repo and [map-assets](https://github.com/spacingouty09/map-assets). Paths below are the old ones: `src/data/` is now `map-assets/data/`, `scripts/process-osm.mjs`, `fetch-osm.mjs` and `config.mjs` are now under `map-assets/pipeline/`, `scripts/height-sources.json` and `src/data/climate.json` are now under `map-assets/sources/`, and the model half of `src/scene.ts` (plus `trains.ts`, `shade.ts` and `sun.ts`) is now in `map-assets/src/`.
 
-An interactive, chaptered 3D infographic of the rail-and-mall cluster around
-Abdullah Hukum LRT, KL Eco City, The Gardens Mall, Mid Valley Megamall and
-Mid Valley KTM in Kuala Lumpur. All geometry comes from OpenStreetMap; the
-model is **illustrative block massing**, not a survey.
-
-### Run
-
-```bash
-npm install
-npm run dev        # http://127.0.0.1:5173/
-npm run build      # type-check (tsc) + production build into dist/
-npm run preview    # serve dist/ on http://127.0.0.1:4173/
-```
-
-Deep links: `?chapter=0` … `?chapter=8` (or `#00` … `#08`), `?theme=dark`. The numbers are the current (v16) chapter numbers below; links made before v16 open the chapter that now has that number.
-Keys: → / ↓ / Space next chapter, ← / ↑ previous, Home overview, F fullscreen, M map only (hide both panels)
-(ignored while a slider or input has focus). Drag to rotate, scroll to zoom,
-right-drag to pan, RESET VIEW returns to the chapter camera.
-
-### Stack
-
-Vite + vanilla TypeScript + Three.js (OrbitControls, BufferGeometryUtils).
-IBM Plex Sans / Mono bundled via @fontsource (no external requests).
-A fixed 1920×1080 stage is scaled to fit the window.
-
-### Data
-
-| file | what |
-| --- | --- |
-| `scripts/config.mjs` | study-area centre (3.1180 N, 101.6758 E) and 1 km × 1 km bbox |
-| `scripts/fetch-osm.mjs` | Overpass query (saved to `raw/overpass-query.overpassql`), raw result in `raw/overpass.json` |
-| `scripts/process-osm.mjs` | projects to a local metric frame (x east, y north, metres), builds `src/data/*.json`, computes heights, pedestrian routes and stats |
-
-Re-pull: `npm run data:fetch && npm run data:process`.
-
-Heights: OSM `height` → `heightSource: "osm"`; else `building:levels × 3.5 m`
-→ `"levels"`; else a placeholder (5 m roofs, 9 m commercial/industrial/religious,
-7 m otherwise, or the parent outline's levels for untagged building parts)
-→ `"estimate"` (with `heightNote` when inherited).
-
-Routes: Dijkstra over OSM footway/steps/corridor/path ways (roads only as a
-1.8× costlier fallback, unused in the current result), endpoints snapped to the
-nearest pedestrian node. Walking time = distance ÷ 80 m/min.
-
-Map data © OpenStreetMap contributors, ODbL.
-
-Attribution in the app: one persistent credit, `© OpenStreetMap contributors`, sits in the bottom-right corner of
-the map view and links to https://www.openstreetmap.org/copyright. It is the same text in every language, with a translated aria-label. It
-lives outside the scaled 1920×1080 stage so it stays legible at any window size; on narrow or letterboxed windows it moves just
-below the stage. The 00 Overview source line is just the full credit ("Map data © OpenStreetMap contributors (ODbL), Overpass API pull <date>"), and
-the "Data" note in the 01 Landmarks side panel adds the ODbL licence link and the order in which heights are sourced. The other chapters' source lines
-do not repeat the OSM line; they keep only their own method notes and non-OSM sources.
-
-### Screenshots
-
-`npm run build && npx vite preview --port 4173 &` then `npm run shots`
-(uses local Google Chrome via puppeteer-core; also checks console errors and
-keyboard handling). Output in `shots/` (git-ignored).
+Setup, stack, data pipeline and checks are in the [README](../README.md). Map data, the pipeline and the model are in map-assets.
 
 ### v2 (demo 0.2)
 
-- **Cited heights**: `scripts/height-sources.json` → applied in `scripts/process-osm.mjs` as `heightSource: "cited"` with a `heightRef` (value, unit, floors, storey height, publisher, URL, fetch date). Full table and limitations: `docs/height-sources.md`.
+- **Cited heights**: `scripts/height-sources.json` → applied in `scripts/process-osm.mjs` as `heightSource: "cited"` with a `heightRef` (value, unit, floors, storey height, publisher, URL, fetch date). Full table and limitations: [`map-assets/docs/height-sources.md`](../map-assets/docs/height-sources.md).
 - **New chapters** (numbers as of v3): 07 Walking routes, 08 Sun & shade (NOAA solar position, real shadow map, raycast sidewalk shade), 09 Rain & monsoon (covered vs open-air pedestrian ways; climate normals from the cited WMO table in `src/data/climate.json`).
 - **Languages**: English, 简体中文 (zh-Hans, Malaysia), Bahasa Malaysia. Switch in the top bar, `?lang=en|zh|ms`, remembered in localStorage (`mv-lang`).
 
@@ -80,21 +23,7 @@ Chinese glyphs come from `@fontsource/noto-sans-sc` (Simplified Chinese subset),
 
 ### v3 (demo 0.3)
 
-Chapter numbering (plan numbers; unbuilt chapters are skipped in the tab bar, `?chapter=` takes these numbers):
-
-Since v16 the chapters are numbered consecutively 00–08 (unbuilt plan chapters are no longer reserved). Notes further down use the numbers that were current when they were written.
-
-| # | Chapter | v14–v15 | before v14 |
-|---|---|---|---|
-| 00 | Overview (text panel only; model fills the area right of the text; slow turntable orbit) | 00 | 00 |
-| 01 | Landmarks: precincts, landmark mosques, car park | 01 | — |
-| 02 | Transit hub (cover) | 02 | 01 |
-| 03 | Location | 03 | 02 |
-| 04 | Massing | 05 | 04 |
-| 05 | Connections | 07 | 06 |
-| 06 | Walking routes | 08 | 07 |
-| 07 | Sun & shade | 09 | 08 |
-| 08 | Rain & monsoon | 10 | 09 |
+Chapter numbering: since v16 the chapters are numbered consecutively 00–08 (unbuilt plan chapters are no longer reserved). The mapping from the older numbers is in the README, "Chapter numbers: old to new". Notes further down use the numbers that were current when they were written.
 
 **Precinct rule (chapter 01 Landmarks; chapter 00 before v14; rule 3 changed in v16)**, computed in `scripts/process-osm.mjs` (`zone` on each block, stats in `meta.zones`):
 1. *The Gardens*: blocks named The Gardens Mall / North Tower / South Tower / St. Giles The Gardens Residences / The Gardens Hotel, or parts of an outline with one of those names (the towers are mapped as parts of the "The Gardens Mall" outline). The Gardens Hotel has no named OSM footprint.
@@ -166,8 +95,8 @@ Checked against Wikipedia, [Klang Valley Integrated Transit System](https://en.w
 | Mid Valley KTM | KB01 (shown as "KTM · 10") | 1 Batu Caves–Pulau Sebang Line | `#3C5A9F` (`--c-ktm1`) |
 
 - The official colours are used unchanged in both themes.
-- KTM track line: the Overpass pull has no route relations, so `raw/ktm-routes.json` stores the KTM Komuter route relations of each KTM track way (OSM API, 2026-10-10). `process-osm.mjs` writes `route` (1 or 2) per KTM segment. Ways in no Komuter relation (one crossover, three short connectors) take the line of the nearest referenced segment and carry `routeInferred: true`. In the study area the west corridor (through KD01) is line 2 and the east corridor (through KB01) is line 1. OSM also puts the west corridor in the Skypark Link relation, a service Wikipedia lists as suspended since 15 February 2023, so it is not drawn.
-- ERL tracks carry both KLIA Ekspres (`#8C238F`) and KLIA Transit (`#33A8B5`) and neither stops in the study area. They stay as neutral grey context (`--c-erl`).
+- KTM track line: the Overpass pull has no route relations, so `raw/ktm-routes.json` stores the KTM Komuter route relations of each KTM track way (OSM API, 2026-10-10). `process-osm.mjs` writes `route` (1 or 2) per KTM segment. Ways in no Komuter relation (one crossover, three short connectors) take the line of the nearest referenced segment and carry `routeInferred: true`. In the study area the west corridor (through KD01) is line 2 and the east corridor (through KB01) is line 1. OSM also puts the west corridor in the Skypark Link relation, a service Wikipedia lists as suspended since 15 February 2023, so on most chapters it is not drawn separately; on 02 Transit hub it is drawn as a thin dashed line beside the Line 2 track it uses, with no trains (README, "Airport lines").
+- ERL tracks carry both KLIA Ekspres (`#8C238F`) and KLIA Transit (`#33A8B5`) and neither stops in the study area. By default they stay neutral grey context (`--c-erl`); on 02 Transit hub they take the KLIA Transit colour (README, "Airport lines").
 - Station badges and station pins follow Wikipedia's Template:KLRT code: a line-coloured box with 3 px corners and the code in bold white.
 - **KTM line pills** (`src/linePill.ts`): inline-SVG pills after the official KTM Komuter line icons: a fully rounded pill with the line number in bold white and the same white front-facing train glyph on both. Line 1 (Batu Caves–Pulau Sebang) is blue and Line 2 (Tanjung Malim–Port Klang) is red. The pills use the official line colours (`--c-ktm1` #3C5A9F, `--c-ktm2` #DC2420), so pill, track and legend match. The reference icons are darker (navy #0F2D92, crimson #AB2632). Each pill has `role="img"`, an `aria-label` and a `<title>` (EN "KTM Line 1, Batu Caves–Pulau Sebang Line"; zh "KTM 1 号线，芙蓉线"; ms "KTM Laluan 1, Laluan Batu Caves–Pulau Sebang").
 - Where the pills appear:
@@ -175,7 +104,7 @@ Checked against Wikipedia, [Klang Valley Integrated Transit System](https://en.w
   - in the 01 legend;
   - on the 02 KTM layer toggle;
   - in the 02 station list next to the code badge.
-  The code badges (KJ17, KD01, KB01) are unchanged: the pill identifies the line, the badge the station.
+  The KJ17 badge is unchanged. The KTM badges later switched from the official codes to public stop numbers (KD01 → "KTM · 16", KB01 → "KTM · 10"; see below): the pill identifies the line, the badge the station.
 - **Line 5 pill** (LRT Kelana Jaya): the same pill in `--c-lrt` #E0115F with a bold white "5". Following the Rapid KL reference, it adds two thin lighter rings, one round the number and one round the train, overlapping in the middle. The reference is ruby #C52936. Its aria-label is "LRT Line 5, Kelana Jaya Line" (zh "LRT 5 号线，格拉那再也线"; ms "LRT Laluan 5, Laluan Kelana Jaya"). It is used on the KJ17 pin, in the 01 legend, on the 02 LRT toggle and in the station list.
 - **Mid Valley shown as "KTM · 10".** Riders know Mid Valley as stop 10 on Line 1 counting from Batu Caves: KC05–KC01 and KA04–KA01, then Mid Valley (Wikipedia, "Batu Caves–Pulau Sebang Line", Stations table). The pins, station list, stats caption and chapter text show "KTM · 10" with the Line 1 pill. The official code KB01 appears only in the 02 source note ("Official station code KB01 (Wikipedia); shown as stop 10 from Batu Caves", in EN/zh/ms) and in these notes. `PUBLIC_CODE` in `src/chapters.ts` holds the mapping. rail-check fails if KB01 appears in any user-facing text, aria-label or title outside a source note. Abdullah Hukum KTM gets the same treatment and is shown as **"KTM · 16"** with the Line 2 pill. That is stop 16 from Tanjung Malim (KA15–KA01, then Abdullah Hukum), not counting the 2026 Segambut Utara infill (KA05A), as the project owner chose. KD01 appears only in the 03 Location source note (02 before v14) ("Official station code KD01 (Wikipedia); shown as stop 16 from Tanjung Malim", in EN/zh/ms) and in these notes. KJ17 is unchanged for now. For reference:
   - Abdullah Hukum KTM (KD01) is stop 17 from Tanjung Malim, counting the 2026 infill Segambut Utara (KA05A), or stop 19 from Port Klang.
@@ -217,4 +146,4 @@ make room for the footer note). Check with `scripts/bar-check.mjs`.
 
 - The three precincts are KL Eco City, The Gardens and Mid Valley Megamall (zh 谷中城购物广场). The Mid Valley precinct now covers only the Megamall outline and its parts (rule 3 above), so the coloured area matches the name. On 01 the precinct pin carries the Megamall name, so the separate v13 Megamall label was removed (no duplicate).
 - "Mid Valley City" no longer appears in user-facing text (precinct description, leads in 00 / 03 / 04, the 03 outline label; the 03 map draws only the KL Eco City outline). The OSM polygon name stays in the 01 source note. rail-check fails if it appears on screen outside a source note.
-- Chapters renumbered 00–08 (table above): ids, tabs, hashes / `?chapter=`, cross-references in all three locales, comments and test scripts.
+- Chapters renumbered 00–08 (README, "Chapter numbers: old to new"): ids, tabs, hashes / `?chapter=`, cross-references in all three locales, comments and test scripts.
