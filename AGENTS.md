@@ -53,3 +53,16 @@ npm run doctor && npm run build
 ```
 
 Then run the checks that cover what you touched, against `npm run preview`.
+
+
+## Verification and rules
+
+After changing the page, prove it still works with [`.cursor/skills/verify-klec-midvalley-infographic/SKILL.md`](.cursor/skills/verify-klec-midvalley-infographic/SKILL.md) (launch, doctor, drive a mapped feature, keep evidence, clean up).
+
+| Rule | Enforced by |
+| --- | --- |
+| Type errors and build failures do not reach `main` | `npm run build` (`tsc --noEmit && vite build`) in CI `.github/workflows/ci.yml` |
+| Setup problems (Node version, `map-assets` submodule missing or pinned to an unpushed commit) are caught early | `npm run doctor` in CI |
+| `zh.ts` and `ms.ts` have the same keys as `en.ts` | TypeScript (`en.ts` defines the keys) |
+| `window.__mv.world` keeps the fields the browser checks read | `scripts/*-check.mjs` (run locally against `npm run preview`; they need Chrome and are not in CI) |
+| Map changes go to map-assets, not this repo | review only |
