@@ -17,6 +17,17 @@ jobs:
         with:
           submodules: true
 
+      # actions/checkout fetches the submodule shallowly and without tags, so doctor
+      # cannot see the release tag or the origin branches. Fetch them before doctor runs.
+      - name: Fetch map-assets tags and history
+        run: |
+          if [ "$(git -C map-assets rev-parse --is-shallow-repository)" = "true" ]; then
+            git -C map-assets fetch --unshallow --tags origin
+          else
+            git -C map-assets fetch --tags origin
+          fi
+          git -C map-assets fetch origin '+refs/heads/*:refs/remotes/origin/*'
+
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
