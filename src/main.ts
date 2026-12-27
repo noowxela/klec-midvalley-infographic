@@ -9,6 +9,7 @@ import { World, DEFAULT_MODE, prefersReducedMotion, type View } from './scene';
 import { buildChapters, type Chapter, type PinDef } from './chapters';
 import { t, setLang, initialLang, onLangChange, getLang, LANGS, dictFor, cjkFontCss, type Lang } from './i18n';
 import { loader } from './loader';
+import type { MvDebug } from './debug';
 
 // this module runs once its chunk (code + bundled OSM data) has downloaded and parsed
 loader.step('app', 'done'); loader.step('data', 'done'); loader.step('scene', 'active');
@@ -452,8 +453,8 @@ fit();
 const fromHash = parseInt((params.get('chapter') ?? location.hash.slice(1)) || '0', 10);
 const startIdx = Math.max(0, chapters.findIndex((c) => c.id === fromHash));
 goTo(startIdx, true);
-const mv = { ready: false, revealed: false, goTo: (id: number) => goTo(chapters.findIndex((c) => c.id === id), true), chapters: chapters.map((c) => c.id), setLang: (l: Lang) => setLang(l), lang: getLang, world };
-(window as unknown as { __mv: unknown }).__mv = mv;
+const mv: MvDebug = { ready: false, revealed: false, goTo: (id: number) => goTo(chapters.findIndex((c) => c.id === id), true), chapters: chapters.map((c) => c.id), setLang: (l: Lang) => setLang(l), lang: getLang, world };
+window.__mv = mv;
 
 // ---------- loader hand-off: reveal only when fonts, scene, camera and first frames are ready ----------
 const withTimeout = <T,>(p: Promise<T>, ms: number) => Promise.race([p, new Promise<void>((r) => setTimeout(r, ms))]);

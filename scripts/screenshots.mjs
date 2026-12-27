@@ -9,6 +9,7 @@ const chrome = process.env.CHROME_PATH || '/Applications/Google Chrome.app/Conte
 mkdirSync('shots', { recursive: true });
 const browser = await puppeteer.launch({ executablePath: chrome, headless: true, args: ['--ignore-gpu-blocklist', '--enable-webgl', '--use-angle=metal', '--hide-scrollbars'] });
 const errors = [];
+const bad = []; // failed text-fit / headline assertions
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 async function open(name, q, w = 1920, h = 1080, rm = false) {
   const page = await browser.newPage();
@@ -79,6 +80,7 @@ if (!only) {
     await page.close();
   }
   for (const f of fit) console.log('fit', f.lang, String(f.id).padStart(2, '0'), f.ok ? 'OK ' : 'BAD', JSON.stringify(f));
+  for (const f of fit) if (!f.ok) bad.push(`fit ${f.lang} ${String(f.id).padStart(2, '0')}`);
   // 00 headline at 1920x1080 and 1440x900 in every language: one line per span, CJK glyphs loaded; v13 shots of 00
   for (const [w, h] of [[1920, 1080], [1440, 900]]) for (const lang of ['en', 'zh', 'ms']) {
     const page = await open(`h00-${lang}-${w}`, `chapter=0&lang=${lang}`, w, h);
@@ -86,6 +88,7 @@ if (!only) {
       return { text: [...hl.children].map((s) => s.textContent), lines: [...hl.children].map((s) => Math.round(s.getBoundingClientRect().height / (lh * (tp.width / document.querySelector('#text-panel').offsetWidth)))), px: parseFloat(getComputedStyle(hl).fontSize), widest: Math.max(...[...hl.children].map((s) => s.scrollWidth)), col: hl.clientWidth, cjk: document.fonts.check(`600 54px "Noto Sans SC"`, hl.textContent) }; });
     const ok = r.lines.every((n) => n === 1) && r.widest <= r.col + 1 && (lang !== 'zh' || r.cjk);
     console.log('headline00', lang, `${w}x${h}`, ok ? 'OK ' : 'BAD', JSON.stringify(r));
+    if (!ok) bad.push(`headline00 ${lang} ${w}x${h}`);
     if (w === 1920) await page.screenshot({ path: `shots/v13-00-overview-${lang}.png` });
     await page.close();
   }
@@ -121,3 +124,6 @@ if (!only) {
 }
 await browser.close();
 console.log(errors.length ? `ERRORS/WARNINGS (${errors.length}):\n` + errors.join('\n') : 'No console errors or warnings.');
+if (bad.length) console.log(`BAD (${bad.length}): ${bad.join(', ')}`);
+// a failed assertion or a console error/warning fails the run, so check:all and CI can see it
+if (bad.length || errors.length) process.exitCode = 1;

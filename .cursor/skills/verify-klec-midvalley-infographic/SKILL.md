@@ -35,7 +35,7 @@ Read-only. Exits 0 only when the recorded server pid is alive, `$VERIFY_RUN/url`
 
 ## Drive
 
-Harness: [`verify-browser.mjs`](verify-browser.mjs), a zero-dependency headless-Chrome CDP driver (Node 22+). It finds `google-chrome`/`chromium` on PATH, the macOS Chrome path, or `$CHROME`. It renders WebGL through SwiftShader, so 3D scenes draw without a GPU.
+Harness: [`verify-browser.mjs`](verify-browser.mjs), a zero-dependency headless-Chrome CDP driver (Node 24+). It finds `google-chrome`/`chromium` on PATH, the macOS Chrome path, or `$CHROME`. It renders WebGL through SwiftShader, so 3D scenes draw without a GPU.
 
 ```bash
 B=.cursor/skills/verify-klec-midvalley-infographic/verify-browser.mjs
