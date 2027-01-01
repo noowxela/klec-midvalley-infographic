@@ -43,6 +43,7 @@ const checks = [
   ['credit', ['scripts/credit-check.mjs', base]],
   ['compass', ['scripts/compass-check.mjs', base]],
   ['orbit', ['scripts/orbit-check.mjs', base]],
+  ['assembly', ['scripts/assembly-check.mjs', base]],
   ['mobile', ['scripts/mobile-check.mjs', base]],
   ['trains', ['scripts/trains-check.mjs', base]],
   ['v7', ['scripts/v7-check.mjs', base]],

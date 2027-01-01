@@ -147,3 +147,11 @@ make room for the footer note). Check with `scripts/bar-check.mjs`.
 - The three precincts are KL Eco City, The Gardens and Mid Valley Megamall (zh 谷中城购物广场). The Mid Valley precinct now covers only the Megamall outline and its parts (rule 3 above), so the coloured area matches the name. On 01 the precinct pin carries the Megamall name, so the separate v13 Megamall label was removed (no duplicate).
 - "Mid Valley City" no longer appears in user-facing text (precinct description, leads in 00 / 03 / 04, the 03 outline label; the 03 map draws only the KL Eco City outline). The OSM polygon name stays in the 01 source note. rail-check fails if it appears on screen outside a source note.
 - Chapters renumbered 00–08 (README, "Chapter numbers: old to new"): ids, tabs, hashes / `?chapter=`, cross-references in all three locales, comments and test scripts.
+
+### v17: 00 opening, the blocks assemble themselves
+
+- When the page opens on 00, the site starts with its ground, roads and rail only. Once the loader has gone, every block is assembled from the ground up in about 7 s (`src/assembly.ts`): blocks are cut into storey slabs of about 8 m, footprints longer than 72 m also into bays of about 48 m. The build spreads from the middle of the site, and a block that stands on another one (Masjid Jamek on its car park) waits for the part under it.
+- It reads the blocks `MapModel` has already built and hides them meanwhile, so map-assets needs no change and heights stay the real ones. At the end the joint lines fade out and the real model comes back in the same picture.
+- All pieces of one material are one mesh. Start, duration and drop height sit in vertex attributes and one clock uniform moves them, in the colour and the shadow pass alike. The method follows [threejs-architecture-effects](https://github.com/lhlGitHub/threejs-architecture-effects) (MIT); no code was copied.
+- Changing chapter ends the opening at once. It is skipped on deep links to other chapters, under prefers-reduced-motion and with `?skipLoader=1`.
+- `scripts/assembly-check.mjs` checks all of this and writes screenshots to `shots-assembly/`.

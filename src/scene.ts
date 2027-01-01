@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { MapModel, meta, type Palette, type SceneMode } from '@map-assets';
+import { Assembly } from './assembly';
 
 export { DEFAULT_MODE, type RailState, type SceneMode } from '@map-assets';
 export interface View { target: [number, number, number]; azimuth: number; polar: number; distance: number }
@@ -52,6 +53,7 @@ export class World {
   private stageW = DESK_W; private stageH = DESK_H; private distScale = 1;
   private tween: { from: View; to: View; t0: number; dur: number } | null = null;
   private lastFrame = 0;
+  private assembly: Assembly | null = null; private assemblyRuns = false;
   // turntable (00 Overview): slow continuous orbit about the target at the preset pitch / distance. Paused while the
   // user drags / zooms (resumes TURN_RESUME_MS after they stop), during flights, while the tab is hidden, and never
   // runs under prefers-reduced-motion.
@@ -128,6 +130,15 @@ export class World {
     else this.tween.to = { ...this.tween.to, distance: (this.tween.to.distance * k) / prev };
   }
   private scaled(v: View): View { return this.distScale === 1 ? v : { ...v, distance: v.distance * this.distScale }; }
+
+  // ---------- opening: the blocks assemble themselves (assembly.ts) ----------
+  /** Take the blocks apart, ready for playAssembly(); the site stays empty until then. */
+  prepareAssembly() { this.endAssembly(); this.assembly = new Assembly(this.model.group); this.assemblyRuns = false; }
+  playAssembly() { this.assemblyRuns = true; }
+  /** Put the finished model back at once (chapter change). No-op when nothing is being built. */
+  endAssembly() { this.assembly?.finish(); this.assembly = null; }
+  /** null when no build is pending or running */
+  get assemblyState() { return this.assembly && { progress: this.assembly.progress, pieces: this.assembly.pieces }; }
 
   // ---------- theme ----------
   applyTheme() {
@@ -209,6 +220,7 @@ export class World {
     // trains and route draw-on (map-assets); the train clock only advances while the page is visible
     const dt = this.lastFrame ? (now - this.lastFrame) / 1000 : 0; this.lastFrame = now;
     this.model.update(now, dt, { reducedMotion: prefersReducedMotion(), paused: document.hidden });
+    if (this.assembly && this.assemblyRuns && this.assembly.step(Math.min(dt, 0.1))) this.assembly = null; // clamped: no jump after a stall
     if (this.viewShift !== this.viewShiftTarget || this.viewShiftY !== this.viewShiftYTarget) {
       const near = Math.abs(this.viewShift - this.viewShiftTarget) <= 0.3 && Math.abs(this.viewShiftY - this.viewShiftYTarget) <= 0.3;
       if (near) { this.viewShift = this.viewShiftTarget; this.viewShiftY = this.viewShiftYTarget; }
