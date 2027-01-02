@@ -141,6 +141,7 @@ Deep links: `?chapter=0` … `?chapter=8` or `#00` … `#08`; also `?lang=en|zh|
 
 - **Languages:** EN / zh / ms switcher in the top bar (or `?lang=`), remembered in localStorage.
 - **00 orbit:** the camera turns 360° every 75 s on 00. It pauses on drag or zoom and while the tab is hidden, resumes 3 s after you stop, and ends when you leave 00.
+- **00 opening:** after the loader the blocks assemble themselves from the ground up in about 7 s, storey slab by storey slab. It plays when the page opens on 00; changing chapter ends it at once. Skipped on deep links to other chapters, under reduced motion and with `?skipLoader=1`.
 - **Collapsible panels:** chevron tabs on the text and side panels; **M** or the top-bar button hides both (map only).
 - **Animated trains:** LRT on both Kelana Jaya Line tracks (stopping at Abdullah Hukum, KJ17), and KTM Komuter 5- and 6-car sets on both tracks of both KTM lines, sized after the KTM Class 92 (cars ≈23 m × 2.75 m; Wikipedia), with the line colour as the livery stripe: Line 1 stops at Mid Valley (KTM · 10), Line 2 at Abdullah Hukum (KTM · 16). One on/off toggle in the top bar (overflow menu on mobile).
 - **Airport lines (02 Transit hub):** the ERL tracks in the KLIA Transit colour (Line 7; it passes through without stopping, no ERL station in the study area per OSM; KLIA Ekspres shares the tracks but is not drawn separately) and the KL Sentral–Terminal Skypark Line (Line 10) as a thin dashed line beside the Line 2 track it uses, with no trains, because the service is suspended (since 15 February 2023).
@@ -152,7 +153,7 @@ Deep links: `?chapter=0` … `?chapter=8` or `#00` … `#08`; also `?lang=en|zh|
 - **Also:** light/dark theme, autoplay (10 s per chapter), optional chime, fullscreen.
 - **Keyboard:** → / ↓ / PgDn / Space next · ← / ↑ / PgUp previous · Home overview · F fullscreen · M map only. Mouse: drag to rotate, scroll to zoom, right-drag to pan.
 - **Mobile layout** (≤ 768 px wide, or short landscape phones up to 1024 × 500): the map fills the screen at native size with portrait-aware camera framing. The chapter rail stays at the bottom as a scrollable row of 48 px tabs with ← / →, and the current tab is kept in view. Text and side-panel content share one bottom sheet that collapses to a peek (number + headline); tap or swipe up to expand it to ~60 % and scroll inside, and swipe left / right on the peek to change chapter. On landscape phones the sheet is a card at the bottom left. Less-used tools sit in a ⋯ menu. Safe-area insets and `dvh` units keep the browser bars off the rail.
-- **Reduced motion:** no orbit, trains stand still (one LRT train at KJ17, one KTM train at each KTM station), and fades and flights are instant.
+- **Reduced motion:** no opening, no orbit, trains stand still (one LRT train at KJ17, one KTM train at each KTM station), and fades and flights are instant.
 
 ## Data and sources
 
@@ -163,7 +164,7 @@ All map data, cited heights, rail colours and climate normals come from map-asse
 
 ## Tech stack
 
-Vite 8, TypeScript 7 (vanilla, no framework), Three.js 0.186 (OrbitControls). The 3D model is `MapModel` from map-assets; `src/scene.ts` wraps it with the renderer, camera flights, the 00 turntable and the theme (CSS variables → model palette). IBM Plex Sans/Mono and Noto Sans SC (zh only, loaded on demand) are bundled via @fontsource, so the page makes no external font requests. Checks use puppeteer-core with the local Google Chrome.
+Vite 8, TypeScript 7 (vanilla, no framework), Three.js 0.186 (OrbitControls). The 3D model is `MapModel` from map-assets; `src/scene.ts` wraps it with the renderer, camera flights, the 00 turntable and the theme (CSS variables → model palette); `src/assembly.ts` is the 00 opening. IBM Plex Sans/Mono and Noto Sans SC (zh only, loaded on demand) are bundled via @fontsource, so the page makes no external font requests. Checks use puppeteer-core with the local Google Chrome.
 
 ```bash
 npm run dev          # http://127.0.0.1:5173/
@@ -180,7 +181,7 @@ npm run check:all      # build, serve dist/ on http://127.0.0.1:4193/ and run ev
 npm run docs:check     # doc links resolve, Node version matches engines, chapter table once, paths in UI text exist
 ```
 
-`check:all` runs `screenshots.mjs`, `rail-check.mjs`, `bar-check.mjs`, `credit-check.mjs`, `compass-check.mjs`, `orbit-check.mjs`, `mobile-check.mjs`, `trains-check.mjs`, `v7-check.mjs` and `firstload.mjs` (each script's header comment says what it checks). Screenshots go to git-ignored `shots*/` folders. Every check exits non-zero when an assertion fails or the page logs a console error or warning. To run one check by hand: `npm run build && npx vite preview --port 4173 --strictPort &`, then `node scripts/<name>.mjs [baseUrl]` (default `http://127.0.0.1:4173/`; firstload reads `BASE`). `CHECK_PORT` changes the `check:all` port; `-- --no-build` reuses `dist/`.
+`check:all` runs `screenshots.mjs`, `rail-check.mjs`, `bar-check.mjs`, `credit-check.mjs`, `compass-check.mjs`, `orbit-check.mjs`, `assembly-check.mjs`, `mobile-check.mjs`, `trains-check.mjs`, `v7-check.mjs` and `firstload.mjs` (each script's header comment says what it checks). Screenshots go to git-ignored `shots*/` folders. Every check exits non-zero when an assertion fails or the page logs a console error or warning. To run one check by hand: `npm run build && npx vite preview --port 4173 --strictPort &`, then `node scripts/<name>.mjs [baseUrl]` (default `http://127.0.0.1:4173/`; firstload reads `BASE`). `CHECK_PORT` changes the `check:all` port; `-- --no-build` reuses `dist/`.
 
 ## CI and deployment
 

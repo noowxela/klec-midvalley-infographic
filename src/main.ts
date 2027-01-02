@@ -350,6 +350,7 @@ function goTo(i: number, instant = false) {
   current = i; const c = chapters[i]; runCleanups(); userMoved = false; // the camera flies to the new preset
   [...tabs.children].forEach((t, k) => (k === i ? t.setAttribute('aria-current', 'step') : t.removeAttribute('aria-current')));
   centreTab(i);
+  world.endAssembly(); // leaving 00 during the opening: the next chapter needs the finished model
   const swap = () => {
     renderText(c); mountPanel(c); if (mobile && !sheetOpen) sheetBody.scrollTop = 0;
     textPanel.classList.remove('out'); sidePanel.classList.remove('out');
@@ -468,10 +469,12 @@ async function finishBoot() {
   loader.step('fonts', 'done'); loader.step('frame', 'active');
   // re-lay out with the real fonts (stat figure fitting and pin sizes depend on glyph widths)
   renderText(chapters[current]); measurePins();
-  await framesRendered(3);
+  await framesRendered(3); // also compiles the finished model, so the hand-over at the end of the opening does not stutter
+  // opening: on 00 the blocks assemble themselves once the loader is gone (not under reduced motion or ?skipLoader=1)
+  if (chapters[current].id === 0 && !prefersReducedMotion() && !/^(1|true|yes)$/.test(params.get('skipLoader') ?? '')) { world.prepareAssembly(); await framesRendered(2); }
   loader.step('frame', 'done');
   mv.ready = true;
-  loader.onReveal(() => { mv.revealed = true; });
+  loader.onReveal(() => { mv.revealed = true; world.playAssembly(); });
   loader.ready();
 }
 void finishBoot();
