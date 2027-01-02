@@ -4,7 +4,6 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { MapModel, meta, type Palette, type SceneMode } from '@map-assets';
 import { Assembly } from './assembly';
-import { BuildingBatches } from './buildingBatches';
 
 export { DEFAULT_MODE, type RailState, type SceneMode } from '@map-assets';
 export interface View { target: [number, number, number]; azimuth: number; polar: number; distance: number }
@@ -45,7 +44,6 @@ export class World {
   controls: OrbitControls;
   readonly model: MapModel;
   onFrame: (() => void)[] = [];
-  private buildingBatches: BuildingBatches | null = null;
   onUserInteract: (() => void) | null = null;
   keyNames = new Set<string>();
 
@@ -232,8 +230,7 @@ export class World {
     this.stepTween(now);
     this.stepTurntable(now, dt);
     if (!this.tween) this.controls.update();
-    this.buildingBatches ??= new BuildingBatches(this.model.group);
-    this.buildingBatches.render(() => this.renderer.render(this.scene, this.camera));
+    this.renderer.render(this.scene, this.camera);
     for (const f of this.onFrame) f();
   }
 }
