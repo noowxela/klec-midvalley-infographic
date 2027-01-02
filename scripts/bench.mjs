@@ -589,6 +589,13 @@ async function main() {
     ...(process.env.CHROME ? { executablePath: process.env.CHROME } : {}),
   });
   const servers = {};
+  const terminate = async () => {
+    await Promise.race([browser.close().catch(() => {}), sleep(3000)]);
+    await Promise.all(Object.values(servers).map(s => s.close()));
+    process.exit(143);
+  };
+  process.once('SIGTERM', terminate);
+  process.once('SIGINT', terminate);
   try {
     // Every run gets fresh servers. Both A/B servers are started together to guarantee distinct ports,
     // and both are closed when that run finishes.
@@ -620,7 +627,12 @@ async function main() {
               if (sc.visualPrepare) await sc.visualPrepare(s.page);
               await s.page.evaluate(() => { window.__bench.manual = true; window.__bench.step(2); });
               const file = path.join(outDir, sc.name + '-' + suffix + '-' + label + '.png');
-              await s.page.screenshot({ path: file, animations: 'disabled' });
+              try {
+                await s.page.screenshot({ path: file, animations: 'disabled', timeout: 15000 });
+              } catch {
+                const shot = await s.cdp.send('Page.captureScreenshot', { format: 'png', captureBeyondViewport: false });
+                fs.writeFileSync(file, Buffer.from(shot.data, 'base64'));
+              }
               captured[label][sc.name + '-' + suffix] = file;
             };
             await capture('start');
