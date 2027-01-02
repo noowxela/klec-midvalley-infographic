@@ -13,6 +13,7 @@ import fs from 'node:fs';
 import fsp from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
+import { createHash } from 'node:crypto';
 import http from 'node:http';
 import { createRequire } from 'node:module';
 import { pathToFileURL, fileURLToPath } from 'node:url';
@@ -137,6 +138,7 @@ function serve(dir) {
   return new Promise((resolve, reject) => {
     server.on('error', reject);
     server.listen(0, '127.0.0.1', () => resolve({
+      dir, prefix,
       url: 'http://127.0.0.1:' + server.address().port + prefix.replace(/\/$/, ''),
       close: () => new Promise(r => { server.closeAllConnections?.(); server.close(r); }),
     }));
@@ -353,6 +355,65 @@ function summarizeProfile(profile) {
   return { totalMs: round(all), idleMs: round(self.get('(idle)') || 0), self: top(self), inclusive: top(total) };
 }
 
+const sha = data => createHash('sha256').update(data).digest('hex');
+const fingerprints = new Map();
+
+function fingerprint(dir) {
+  if (fingerprints.has(dir)) return fingerprints.get(dir);
+  const h = createHash('sha256');
+  let count = 0;
+  const walk = (rel) => {
+    const entries = fs.readdirSync(path.join(dir, rel), { withFileTypes: true }).sort((a, b) => a.name < b.name ? -1 : a.name > b.name ? 1 : 0);
+    for (const e of entries) {
+      if (e.name === 'node_modules' || e.name === '.git') continue;
+      const child = rel ? rel + '/' + e.name : e.name;
+      if (e.isDirectory()) walk(child);
+      else if (e.isFile() && /\.(html|js|mjs)$/i.test(e.name)) {
+        h.update(child + '\0');
+        h.update(sha(fs.readFileSync(path.join(dir, child))));
+        count++;
+      }
+    }
+  };
+  walk('');
+  const value = { sha256: h.digest('hex'), files: count };
+  fingerprints.set(dir, value);
+  return value;
+}
+
+function servedFile(server, url) {
+  let p = decodeURIComponent(new URL(url).pathname);
+  if (server.prefix !== '/' && (p + '/').startsWith(server.prefix)) p = '/' + p.slice(server.prefix.length);
+  if (p.endsWith('/')) p += 'index.html';
+  return path.resolve(server.dir, '.' + p);
+}
+
+async function assertServed(server, url, body) {
+  const file = servedFile(server, url);
+  if (!file.startsWith(server.dir + path.sep)) throw new Error('Unexpected served path: ' + url);
+  const expected = await fsp.readFile(file).catch(() => null);
+  if (!expected) return;
+  const actual = body ?? Buffer.from(await (await fetch(url, { cache: 'no-store' })).arrayBuffer());
+  if (sha(actual) !== sha(expected)) {
+    throw new Error('Served content mismatch: ' + url + ' does not match ' + file);
+  }
+}
+
+async function verifyServer(server, scenario, label) {
+  const entry = server.url + scenario.path;
+  const response = await fetch(entry, { cache: 'no-store' });
+  if (!response.ok) throw new Error('Cannot load ' + entry + ': HTTP ' + response.status);
+  const html = Buffer.from(await response.arrayBuffer());
+  await assertServed(server, response.url, html);
+  for (const m of html.toString('utf8').matchAll(/<script\b[^>]*\bsrc=["']([^"']+)["'][^>]*>/gi)) {
+    const u = new URL(m[1], response.url);
+    if (u.origin === new URL(server.url).origin && fs.existsSync(servedFile(server, u.href))) await assertServed(server, u.href);
+  }
+  const fp = fingerprint(server.dir);
+  console.error('Serving ' + label + ': ' + server.url + ' sha256=' + fp.sha256 + ' (' + server.dir + ')');
+  return fp;
+}
+
 async function open(browser, server, scenario, visual = false) {
   const context = await browser.newContext({
     viewport: CONFIG.viewport, deviceScaleFactor: 1, locale: CONFIG.locale || 'en-US',
@@ -361,6 +422,15 @@ async function open(browser, server, scenario, visual = false) {
   const page = await context.newPage();
   page.setDefaultTimeout(45000);
   const errors = [];
+  const contentChecks = [];
+  page.on('response', r => {
+    const type = r.request().resourceType();
+    if ((type === 'document' || type === 'script') && r.ok() && new URL(r.url()).origin === new URL(server.url).origin) {
+      const check = r.body().then(body => assertServed(server, r.url(), body));
+      check.catch(() => {});
+      contentChecks.push(check);
+    }
+  });
   page.on('pageerror', e => errors.push('pageerror: ' + e.message));
   page.on('console', m => { if (m.type() === 'error') errors.push('console: ' + m.text()); });
   page.on('response', r => {
@@ -376,7 +446,8 @@ async function open(browser, server, scenario, visual = false) {
     if (scenario.ready) await scenario.ready(page);
     await sleep(scenario.settle ?? CONFIG.settle);
     if (scenario.setup) await scenario.setup(page, helpers(page));
-    return { context, page, cdp, errors };
+    await Promise.all(contentChecks);
+    return { context, page, cdp, errors, contentChecks };
   } catch (e) {
     console.error('Failed to open ' + scenario.path, errors.slice(0, 10));
     try {
@@ -431,6 +502,8 @@ async function runOne(browser, server, scenario, label) {
       duration: raw.duration,
       errors: [...new Set(s.errors)],
     };
+    await Promise.all(s.contentChecks);
+    result.served = { port: Number(new URL(server.url).port), ...fingerprint(server.dir) };
     for (const [k, v] of Object.entries(result)) result[k] = round(v);
     if (profile) result.profile = profile;
     console.log(JSON.stringify({ ...result, profile: undefined }));
@@ -517,8 +590,19 @@ async function main() {
   });
   const servers = {};
   try {
-    servers.current = await serve(currentDir);
-    if (baseDir) servers.base = await serve(baseDir);
+    // Every run gets fresh servers. Both A/B servers are started together to guarantee distinct ports,
+    // and both are closed when that run finishes.
+    const closeServers = async () => {
+      const active = Object.values(servers);
+      for (const k of Object.keys(servers)) delete servers[k];
+      await Promise.all(active.map(s => s.close()));
+    };
+    const startServers = async (scenario, label) => {
+      servers.current = await serve(currentDir);
+      if (baseDir) servers.base = await serve(baseDir);
+      if (servers.base && new URL(servers.base.url).port === new URL(servers.current.url).port) throw new Error('A/B servers must use distinct ports');
+      await verifyServer(servers[label], scenario, label);
+    };
     let scenarios = CONFIG.scenarios;
     if (opt('scenario')) scenarios = scenarios.filter(s => s.name === opt('scenario'));
     if (!scenarios.length) throw new Error('No matching scenario');
@@ -527,6 +611,8 @@ async function main() {
       const captured = { base: {}, current: {} };
       for (const sc of scenarios) {
         for (const label of ['base', 'current']) {
+          await startServers(sc, label);
+          try {
           const s = await open(browser, servers[label], sc, true);
           try {
             const capture = async suffix => {
@@ -543,7 +629,11 @@ async function main() {
             await s.page.evaluate(() => { window.__bench.manual = false; });
             await capture('end');
             if (s.errors.length) console.log(label, sc.name, 'errors:', [...new Set(s.errors)].slice(0, 10));
-          } finally { await s.context.close(); }
+          } finally {
+            try { await Promise.all(s.contentChecks); }
+            finally { await s.context.close(); }
+          }
+          } finally { await closeServers(); }
         }
       }
       const rows = [];
@@ -562,7 +652,9 @@ async function main() {
       for (const sc of scenarios) {
         const seq = baseDir ? order : ['current'];
         for (const label of seq) {
-          results.push(await runOne(browser, servers[label], sc, label));
+          await startServers(sc, label);
+          try { results.push(await runOne(browser, servers[label], sc, label)); }
+          finally { await closeServers(); }
           if (opt('json')) {
             fs.mkdirSync(path.dirname(path.resolve(opt('json'))), { recursive: true });
             fs.writeFileSync(opt('json'), JSON.stringify({ results }, null, 2));
